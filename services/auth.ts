@@ -12,9 +12,19 @@ import {
   sendEmailVerification,
   User,
 } from 'firebase/auth';
-import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import { api, uploadProfilePhoto } from './api';
 import { storage } from '../utils/storage';
+import Constants from 'expo-constants';
+
+let GoogleSignin: any;
+
+try {
+  if (Platform.OS !== 'web' && Constants.appOwnership !== 'expo') {
+    GoogleSignin = require('@react-native-google-signin/google-signin').GoogleSignin;
+  }
+} catch (error) {
+  console.warn('[AUTH] GoogleSignin native module not found, probably running in Expo Go.');
+}
 
 const firebaseConfig = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || 'AIzaSyDummy',
@@ -32,15 +42,22 @@ if (getApps().length === 0) {
 const auth = getAuth();
 
 // Configure Google Sign-In
-if (!process.env.EXPO_PUBLIC_WEB_CLIENT_ID) {
-  console.warn('[AUTH] Warning: EXPO_PUBLIC_WEB_CLIENT_ID is not defined in .env');
+if (GoogleSignin) {
+  const webClientId = process.env.EXPO_PUBLIC_WEB_CLIENT_ID;
+  if (webClientId) {
+    try {
+      GoogleSignin.configure({
+        webClientId,
+        offlineAccess: true,
+        forceCodeForRefreshToken: true,
+      });
+    } catch (error) {
+      console.error('[AUTH] GoogleSignin.configure error:', error);
+    }
+  } else {
+    console.warn('[AUTH] Warning: EXPO_PUBLIC_WEB_CLIENT_ID is not defined. Google Sign-In will not work natively.');
+  }
 }
-
-GoogleSignin.configure({
-  webClientId: process.env.EXPO_PUBLIC_WEB_CLIENT_ID,
-  offlineAccess: true,
-  forceCodeForRefreshToken: true,
-});
 
 export const authService = {
   async loginWithEmail(email: string, password: string) {
@@ -85,6 +102,21 @@ export const authService = {
 
   async signInWithGoogleNative() {
     try {
+      if (GoogleSignin) {
+        const webClientId = process.env.EXPO_PUBLIC_WEB_CLIENT_ID;
+        if (webClientId) {
+          try {
+            GoogleSignin.configure({
+              webClientId,
+              offlineAccess: true,
+              forceCodeForRefreshToken: true,
+            });
+          } catch (e) {
+            // Already configured or other non-fatal error
+          }
+        }
+      }
+      
       await GoogleSignin.hasPlayServices();
       const userInfo = await GoogleSignin.signIn();
       const idToken = userInfo.data?.idToken;

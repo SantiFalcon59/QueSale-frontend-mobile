@@ -10,7 +10,6 @@ const TAB_CONFIG = [
   { name: 'explore', label: 'Explorar', icon: 'explore' as const },
   { name: 'map', label: 'Mapa', icon: 'map' as const },
   { name: 'community', label: 'Social', icon: 'account-group' as const, iconSet: 'MaterialCommunityIcons' as const },
-  { name: 'profile', label: 'Perfil', icon: 'person' as const },
 ];
 
 function TabIcon({ name, isActive }: { name: string; isActive: boolean }) {

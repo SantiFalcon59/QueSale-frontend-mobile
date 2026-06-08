@@ -10,10 +10,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
+  Image,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { api } from '../services/api';
-import { COLORS, TYPOGRAPHY } from '../utils/constants';
+import { COLORS, TYPOGRAPHY, RADIUS } from '../utils/constants';
 import { useAuth } from '../contexts/AuthContext';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -27,6 +29,7 @@ export function EditProfileModal({ visible, onClose, profile }: EditProfileModal
   const [username, setUsername] = useState('');
   const [description, setDescription] = useState('');
   const [instagram, setInstagram] = useState('');
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const { refreshProfile } = useAuth();
   const queryClient = useQueryClient();
@@ -36,8 +39,28 @@ export function EditProfileModal({ visible, onClose, profile }: EditProfileModal
       setUsername(profile.username || '');
       setDescription(profile.description || '');
       setInstagram(profile.instagram || '');
+      setPhotoUri(profile.photo_url || profile.photoURL || null);
     }
   }, [visible, profile]);
+
+  const pickImage = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permiso denegado', 'Necesitamos acceso a tu galería para cambiar tu foto.');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.7,
+    });
+
+    if (!result.canceled) {
+      setPhotoUri(result.assets[0].uri);
+    }
+  };
 
   const handleSave = async () => {
     if (!username.trim()) {
@@ -50,6 +73,7 @@ export function EditProfileModal({ visible, onClose, profile }: EditProfileModal
         username: username.trim(),
         description: description.trim(),
         instagram: instagram.trim(),
+        photoUri: photoUri && !photoUri.startsWith('http') ? photoUri : undefined,
       });
       await refreshProfile();
       await queryClient.invalidateQueries({ queryKey: ['profile'] });
@@ -73,6 +97,22 @@ export function EditProfileModal({ visible, onClose, profile }: EditProfileModal
             <TouchableOpacity onPress={onClose} style={styles.closeButton}>
               <MaterialIcons name="close" size={24} color={COLORS.onSurface} />
             </TouchableOpacity>
+          </View>
+
+          <View style={styles.photoSection}>
+            <TouchableOpacity onPress={pickImage} style={styles.avatarPicker} activeOpacity={0.8}>
+              {photoUri ? (
+                <Image source={{ uri: photoUri }} style={styles.avatar} />
+              ) : (
+                <View style={styles.avatarPlaceholder}>
+                  <MaterialIcons name="person" size={40} color={COLORS.outline} />
+                </View>
+              )}
+              <View style={styles.photoBadge}>
+                <MaterialIcons name="camera-alt" size={16} color="#fff" />
+              </View>
+            </TouchableOpacity>
+            <Text style={styles.photoHint}>Presiona para cambiar foto</Text>
           </View>
 
           <View style={styles.form}>
@@ -161,7 +201,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 24,
+    marginBottom: 20,
   },
   title: {
     fontFamily: 'Sora_700',
@@ -170,6 +210,51 @@ const styles = StyleSheet.create({
   },
   closeButton: {
     padding: 4,
+  },
+  photoSection: {
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  avatarPicker: {
+    position: 'relative',
+    width: 100,
+    height: 100,
+  },
+  avatar: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    borderWidth: 2,
+    borderColor: COLORS.primary,
+  },
+  avatarPlaceholder: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    backgroundColor: COLORS.surfaceContainerLow,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+  },
+  photoBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    backgroundColor: COLORS.primary,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: COLORS.surface,
+  },
+  photoHint: {
+    fontFamily: 'Sora_600',
+    fontSize: 12,
+    color: COLORS.primary,
+    marginTop: 8,
   },
   form: {
     gap: 16,

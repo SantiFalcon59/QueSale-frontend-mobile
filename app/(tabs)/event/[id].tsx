@@ -32,6 +32,14 @@ export default function EventDetailScreen() {
     retry: 1,
   });
 
+  const { data: organizerEvents } = useQuery<any[]>({
+    queryKey: ['organizerEvents', event?.id_organizer],
+    queryFn: () => api.getOrganizerEvents(event?.id_organizer) as Promise<any[]>,
+    enabled: !!event?.id_organizer,
+  });
+
+  const otherEvents = (organizerEvents || []).filter((e: any) => e.id_event !== id).slice(0, 4);
+
   useEffect(() => {
     if (event?.isFavorited !== undefined) setIsSaved(Boolean(event.isFavorited));
   }, [event?.isFavorited]);
@@ -49,6 +57,12 @@ export default function EventDetailScreen() {
   const galleryImages = event?.images && Array.isArray(event.images)
     ? event.images.filter(Boolean).map((img: string) => getImageUrl(img))
     : [];
+  
+  const allImages = [
+    getImageUrl(event?.thumbnail_url) || PLACEHOLDER_IMAGE,
+    ...galleryImages
+  ].filter(Boolean);
+
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const galleryRef = useRef<ScrollView>(null);
 
@@ -101,13 +115,18 @@ export default function EventDetailScreen() {
   };
 
   const handlePurchase = () => {
+    const isQR = event?.qr_enabled;
+    const isFree = !event?.price || Number(event.price) === 0;
+
     Alert.alert(
-      'Comprar Entrada',
-      `¿Querés comprar una entrada para ${event?.title}?`,
+      isQR ? 'Obtener Entrada QR' : (isFree ? 'Obtener Entrada Gratis' : 'Comprar Entrada'),
+      isQR || isFree
+        ? `¿Querés obtener tu entrada digital para ${event?.title}? La verás en "Mis Entradas".`
+        : `¿Querés comprar una entrada para ${event?.title}?`,
       [
         { text: 'Cancelar', style: 'cancel' },
         {
-          text: 'Comprar',
+          text: isQR || isFree ? 'Obtener' : 'Comprar',
           onPress: () => purchaseMutation.mutate(),
         },
       ]
@@ -174,42 +193,40 @@ export default function EventDetailScreen() {
   return (
     <ScrollView style={styles.container}>
       <View style={styles.imageContainer}>
-        <Image
-          source={{
-            uri: getImageUrl(event.thumbnail_url) || PLACEHOLDER_IMAGE,
-          }}
-          style={styles.image}
-        />
+        {allImages.length > 1 ? (
+          <ScrollView
+            ref={galleryRef}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onMomentumScrollEnd={(e) => {
+              const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+              setActiveImageIndex(idx);
+            }}
+          >
+            {allImages.map((imgUri: string, idx: number) => (
+              <Image key={`img-${idx}`} source={{ uri: imgUri }} style={[styles.image, { width: SCREEN_WIDTH }]} />
+            ))}
+          </ScrollView>
+        ) : (
+          <Image
+            source={{ uri: allImages[0] }}
+            style={styles.image}
+          />
+        )}
+        
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => router.back()}
         >
           <MaterialIcons name="arrow-back" size={24} color="#fff" />
         </TouchableOpacity>
-        {galleryImages.length > 0 && (
-          <View style={styles.galleryPreview}>
-            <ScrollView
-              ref={galleryRef}
-              horizontal
-              pagingEnabled
-              showsHorizontalScrollIndicator={false}
-              style={styles.galleryScroll}
-              onMomentumScrollEnd={(e) => {
-                const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
-                setActiveImageIndex(idx);
-              }}
-            >
-              {galleryImages.map((imgUri: string, idx: number) => (
-                <Image key={`gallery-${idx}`} source={{ uri: imgUri }} style={styles.galleryImage} />
-              ))}
-            </ScrollView>
-            {galleryImages.length > 1 && (
-              <View style={styles.galleryDots}>
-                {galleryImages.map((_: string, idx: number) => (
-                  <View key={`dot-${idx}`} style={[styles.dot, idx === activeImageIndex && styles.dotActive]} />
-                ))}
-              </View>
-            )}
+
+        {allImages.length > 1 && (
+          <View style={styles.galleryDots}>
+            {allImages.map((_: string, idx: number) => (
+              <View key={`dot-${idx}`} style={[styles.dot, idx === activeImageIndex && styles.dotActive]} />
+            ))}
           </View>
         )}
       </View>
@@ -265,6 +282,33 @@ export default function EventDetailScreen() {
           </View>
         )}
 
+        {otherEvents.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Otros Eventos</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.otherEventsScroll}>
+              {otherEvents.map((oe: any) => (
+                <TouchableOpacity
+                  key={oe.id_event}
+                  style={styles.otherEventCard}
+                  onPress={() => router.replace(`/event/${oe.id_event}`)}
+                  activeOpacity={0.8}
+                >
+                  <Image
+                    source={{ uri: getImageUrl(oe.thumbnail_url) || PLACEHOLDER_IMAGE }}
+                    style={styles.otherEventImage}
+                  />
+                  <View style={styles.otherEventInfo}>
+                    <Text style={styles.otherEventTitle} numberOfLines={1}>{oe.title}</Text>
+                    <Text style={styles.otherEventDate}>
+                      {oe.date ? new Date(oe.date).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' }) : ''}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
         <View style={styles.actionsContainer}>
           <TouchableOpacity
             style={styles.saveButton}
@@ -286,7 +330,9 @@ export default function EventDetailScreen() {
               <ActivityIndicator color="#fff" />
             ) : (
               <Text style={styles.buyButtonText}>
-                Comprar Entrada - {formatPrice(event.price)}
+                {event?.qr_enabled 
+                  ? 'Obtener Entrada QR' 
+                  : (!event?.price || Number(event.price) === 0 ? 'Obtener Entrada Gratis' : `Comprar Entrada - ${formatPrice(event.price)}`)}
               </Text>
             )}
           </TouchableOpacity>
@@ -336,6 +382,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'center',
     alignItems: 'center',
+    zIndex: 10,
   },
   content: {
     padding: 20,
@@ -429,6 +476,35 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
     textTransform: 'uppercase',
   },
+  otherEventsScroll: {
+    gap: 12,
+  },
+  otherEventCard: {
+    width: 160,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: COLORS.surfaceContainerLowest,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+  },
+  otherEventImage: {
+    width: '100%',
+    height: 100,
+  },
+  otherEventInfo: {
+    padding: 10,
+    gap: 4,
+  },
+  otherEventTitle: {
+    fontFamily: 'Sora_700',
+    fontSize: 13,
+    color: COLORS.onSurface,
+  },
+  otherEventDate: {
+    fontFamily: 'Sora',
+    fontSize: 11,
+    color: COLORS.onSurfaceVariant,
+  },
   actionsContainer: {
     flexDirection: 'row',
     gap: 12,
@@ -460,27 +536,12 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 16,
   },
-  galleryPreview: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 80,
-  },
-  galleryScroll: {
-    flex: 1,
-  },
-  galleryImage: {
-    width: SCREEN_WIDTH,
-    height: 80,
-    resizeMode: 'cover',
-  },
   galleryDots: {
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 6,
     position: 'absolute',
-    bottom: 6,
+    bottom: 12,
     left: 0,
     right: 0,
   },

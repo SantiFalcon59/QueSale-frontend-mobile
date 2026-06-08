@@ -102,12 +102,27 @@ export const api = {
   getProfile: () =>
     apiRequest('/api/users/profile', { auth: true }),
 
-  updateProfile: (data: { username?: string; description?: string; instagram?: string; photo_url?: string }) =>
-    apiRequest('/api/users/profile', {
+  updateProfile: async (data: { username?: string; description?: string; instagram?: string; photoUri?: string }) => {
+    let photo_url = undefined;
+    if (data.photoUri) {
+      try {
+        const uploadResult = await uploadProfilePhoto(data.photoUri);
+        photo_url = uploadResult.photo_url;
+      } catch (err) {
+        console.warn('Photo upload failed during profile update:', err);
+      }
+    }
+    return apiRequest('/api/users/profile', {
       method: 'PUT',
-      body: data,
+      body: {
+        username: data.username,
+        description: data.description,
+        instagram: data.instagram,
+        photo_url,
+      },
       auth: true,
-    }),
+    });
+  },
 
   setInterests: (interestIds: number[]) =>
     apiRequest('/api/users/interests', {
@@ -143,6 +158,9 @@ export const api = {
   getSavedEvents: () =>
     apiRequest('/api/users/saved-events', { auth: true }),
 
+  getAdminOrganizations: () =>
+    apiRequest('/api/users/admin-organizations', { auth: true }),
+
   getMyTickets: () =>
     apiRequest('/api/tickets/my-tickets', { auth: true }),
 
@@ -150,6 +168,12 @@ export const api = {
     apiRequest('/api/tickets/purchase', {
       method: 'POST',
       body: { eventId },
+      auth: true,
+    }),
+
+  validateTicket: (ticketUuid: string) =>
+    apiRequest(`/api/tickets/${encodeURIComponent(ticketUuid)}/validate`, {
+      method: 'POST',
       auth: true,
     }),
 
@@ -206,8 +230,15 @@ export const api = {
     apiRequest(`/api/events/${encodeURIComponent(eventId)}/blocked-users`, { auth: true }),
 
   // Unified wall API
-  getWallPosts: (wallType: string, wallId: string, page = 1, limit = 20) =>
-    apiRequest(`/api/wall/${encodeURIComponent(wallType)}/${encodeURIComponent(wallId)}?page=${page}&limit=${limit}`),
+  getWallPosts: (wallType: string, wallId: string, page = 1, limit = 20, typeFilter?: string) =>
+    apiRequest(`/api/wall/${encodeURIComponent(wallType)}/${encodeURIComponent(wallId)}?page=${page}&limit=${limit}${typeFilter ? `&type=${typeFilter}` : ''}`),
+
+  createWallPost: (wallType: string, wallId: string, content: string, type?: string) =>
+    apiRequest(`/api/wall/${encodeURIComponent(wallType)}/${encodeURIComponent(wallId)}`, {
+      method: 'POST',
+      body: { content, type: type || 'comment' },
+      auth: true,
+    }),
 
   createWallPost_new: (wallType: string, wallId: string, content: string, type?: string) =>
     apiRequest(`/api/wall/${encodeURIComponent(wallType)}/${encodeURIComponent(wallId)}`, {
@@ -226,9 +257,10 @@ export const api = {
       auth: true,
     }),
 
-  toggleWallPostLike_new: (postId: number) =>
-    apiRequest(`/api/wall/post/${postId}/like`, {
+  toggleReaction: (postId: number, type: string) =>
+    apiRequest(`/api/wall/post/${postId}/reaction`, {
       method: 'POST',
+      body: { type },
       auth: true,
     }),
 
@@ -239,6 +271,9 @@ export const api = {
     }),
 
   // Community
+  getSocialFeed: () =>
+    apiRequest('/api/community/feed', { auth: true }),
+
   searchCommunity: (query: string, type = 'all') =>
     apiRequest(`/api/community/search?q=${encodeURIComponent(query)}&type=${type}`),
 
@@ -262,6 +297,9 @@ export const api = {
 
   getOrganizers: () =>
     apiRequest('/api/organizers'),
+
+  getOrganizerEvents: (organizerId: string) =>
+    apiRequest(`/api/organizers/${encodeURIComponent(organizerId)}/events`),
 
   getOrganizerDetails: (organizerId: string) =>
     apiRequest(`/api/organizers/${encodeURIComponent(organizerId)}`),

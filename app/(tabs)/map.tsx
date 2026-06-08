@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   Dimensions,
   Platform,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { router } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -52,6 +53,7 @@ export default function MapScreen() {
   const [activeCategory, setActiveCategory] = useState('Para ti');
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [tracksViewChanges, setTracksViewChanges] = useState(true);
+  const mapRef = useRef<any>(null);
 
   const { data: events, isLoading, error: eventsError } = useQuery({
     queryKey: ['map-events', activeCategory],
@@ -66,31 +68,6 @@ export default function MapScreen() {
     queryFn: () => api.getCategories(),
   });
 
-  useEffect(() => {
-    if (eventsError) console.warn('[MAP] Events fetch error:', eventsError);
-  }, [eventsError]);
-
-  useEffect(() => {
-    if (Platform.OS === 'web') {
-      navigator.geolocation?.getCurrentPosition?.(
-        (pos) => setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
-        () => {},
-        { enableHighAccuracy: false, timeout: 10000 }
-      );
-    } else {
-      try {
-        const Location = require('expo-location');
-        (async () => {
-          const { status } = await Location.requestForegroundPermissionsAsync();
-          if (status === 'granted') {
-            const loc = await Location.getCurrentPositionAsync({});
-            setUserLocation({ lat: loc.coords.latitude, lng: loc.coords.longitude });
-          }
-        })();
-      } catch {}
-    }
-  }, []);
-
   const eventsList = Array.isArray(events) ? events : [];
 
   const markers: EventMarker[] = eventsList
@@ -104,6 +81,64 @@ export default function MapScreen() {
       category: getEventCategory(e),
       date: formatEventDateShort(e.date),
     }));
+
+  useEffect(() => {
+    // Optimization for markers: stop tracking changes after initial load
+    const timer = setTimeout(() => {
+      setTracksViewChanges(false);
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [markers.length]);
+
+  const requestLocation = async () => {
+    try {
+      const Location = require('expo-location');
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status === 'granted') {
+        const loc = await Location.getCurrentPositionAsync({});
+        const newLoc = { lat: loc.coords.latitude, lng: loc.coords.longitude };
+        setUserLocation(newLoc);
+        if (mapRef.current) {
+          mapRef.current.animateToRegion({
+            latitude: newLoc.lat,
+            longitude: newLoc.lng,
+            latitudeDelta: 0.02,
+            longitudeDelta: 0.02,
+          });
+        }
+      } else {
+        Alert.alert('Permiso denegado', 'QueSale necesita tu ubicación para mostrarte eventos cercanos.');
+      }
+    } catch (err) {
+      console.warn('Location request error:', err);
+    }
+  };
+
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      navigator.geolocation?.getCurrentPosition?.(
+        (pos) => setUserLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+        () => {},
+        { enableHighAccuracy: false, timeout: 10000 }
+      );
+    } else {
+      requestLocation();
+    }
+  }, []);
+
+  const handleCenterUser = () => {
+    if (userLocation && mapRef.current) {
+      mapRef.current.animateToRegion({
+        latitude: userLocation.lat,
+        longitude: userLocation.lng,
+        latitudeDelta: 0.02,
+        longitudeDelta: 0.02,
+      });
+    } else {
+      requestLocation();
+    }
+  };
+
   const categoriesList = Array.isArray(apiCategories)
     ? ['Para ti', ...apiCategories.map((c: any) => c.name || c.label || '').filter(Boolean)]
     : ['Para ti'];
@@ -144,18 +179,19 @@ export default function MapScreen() {
           </View>
         ) : isNative ? (
           <MapViewComponent
+            ref={mapRef}
             style={{ flex: 1 }}
             provider={PROVIDER_GOOGLE}
             customMapStyle={mapStyle}
             mapType="standard"
+            showsUserLocation={true}
             initialRegion={{
-              latitude: -34.6037,
-              longitude: -58.3816,
+              latitude: userLocation?.lat || -34.6037,
+              longitude: userLocation?.lng || -58.3816,
               latitudeDelta: 0.05,
               longitudeDelta: 0.05,
             }}
             onMapReady={() => console.log('[MAP] READY')}
-            onRegionChangeComplete={(r: any) => console.log('[MAP] REGION', r)}
           >
             {markers.map((marker, idx) => (
               <MarkerComponent
@@ -242,7 +278,7 @@ export default function MapScreen() {
           </TouchableOpacity>
         </View>
         {/* My Location FAB */}
-        <TouchableOpacity style={styles.locationFab} activeOpacity={0.7}>
+        <TouchableOpacity style={styles.locationFab} onPress={handleCenterUser} activeOpacity={0.7}>
           <MaterialIcons name="my-location" size={22} color={COLORS.primary} />
         </TouchableOpacity>
       </View>

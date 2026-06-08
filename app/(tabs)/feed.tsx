@@ -119,7 +119,7 @@ export default function FeedScreen() {
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
   const { width, height: screenHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const tabBarHeight = Platform.OS === 'web' ? 64 : 48 + insets.bottom;
+  const tabBarHeight = Platform.OS === 'web' ? 64 : 64 + insets.bottom;
   const itemHeight = screenHeight - HEADER_HEIGHT - tabBarHeight;
 
   const { data: events, isLoading, error } = useQuery({

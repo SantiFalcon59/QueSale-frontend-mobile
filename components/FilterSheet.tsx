@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,8 +9,10 @@ import {
   Platform,
   Dimensions,
   PanResponder,
+  Animated,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { COLORS, TYPOGRAPHY, RADIUS } from '../utils/constants';
 
 const FALLBACK_CATEGORIES = ['Anime', 'K-Pop', 'Gaming', 'Tech', 'Cosplay', 'Musica', 'Gastronomia', 'Arte'];
@@ -24,6 +26,7 @@ interface FilterSheetProps {
   onClose: () => void;
   onApply: (filters: FilterState) => void;
   categories?: string[];
+  allTags?: string[];
 }
 
 export interface FilterState {
@@ -32,6 +35,7 @@ export interface FilterState {
   date: string;
   priceMin: number;
   priceMax: number;
+  tags: string[];
 }
 
 const toISODate = (date: Date) => date.toISOString().split('T')[0];
@@ -45,6 +49,30 @@ const buildCalendarDays = (month: Date) => {
     days.push(new Date(month.getFullYear(), month.getMonth(), day));
   }
   return days;
+};
+
+const getQuickDates = () => {
+  const today = new Date();
+  const tomorrow = new Date(today);
+  tomorrow.setDate(today.getDate() + 1);
+
+  // This weekend (next Friday/Saturday/Sunday)
+  const nextFriday = new Date(today);
+  nextFriday.setDate(today.getDate() + ((5 - today.getDay() + 7) % 7));
+  
+  // Next week (7 days from now)
+  const nextWeek = new Date(today);
+  nextWeek.setDate(today.getDate() + 7);
+
+  // End of month
+  const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+
+  return [
+    { label: 'Hoy', date: toISODate(today) },
+    { label: 'Mañana', date: toISODate(tomorrow) },
+    { label: 'Finde', date: toISODate(nextFriday) },
+    { label: 'Próx. Semana', date: toISODate(nextWeek) },
+  ];
 };
 
 function PriceInput({
@@ -130,17 +158,54 @@ function RangeSlider({
   );
 }
 
-export default function FilterSheet({ visible, onClose, onApply, categories }: FilterSheetProps) {
+export default function FilterSheet({ visible, onClose, onApply, categories, allTags }: FilterSheetProps) {
+  const insets = useSafeAreaInsets();
   const categoryList = categories && categories.length > 0 ? categories : FALLBACK_CATEGORIES;
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [selectedPrice, setSelectedPrice] = useState('Todos');
   const [selectedDate, setSelectedDate] = useState('');
   const [calendarMonth, setCalendarMonth] = useState(() => new Date());
   const [priceMin, setPriceMin] = useState(0);
   const [priceMax, setPriceMax] = useState(30000);
 
+  const translateY = useRef(new Animated.Value(0)).current;
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, gestureState) => gestureState.dy > 10,
+      onPanResponderMove: (_, gestureState) => {
+        if (gestureState.dy > 0) {
+          translateY.setValue(gestureState.dy);
+        }
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        if (gestureState.dy > 150 || gestureState.vy > 0.5) {
+          Animated.timing(translateY, {
+            toValue: SCREEN_HEIGHT,
+            duration: 200,
+            useNativeDriver: true,
+          }).start(onClose);
+        } else {
+          Animated.spring(translateY, {
+            toValue: 0,
+            useNativeDriver: true,
+          }).start();
+        }
+      },
+    })
+  ).current;
+
+  useEffect(() => {
+    if (visible) {
+      translateY.setValue(0);
+    }
+  }, [visible]);
+
   const calendarDays = useMemo(() => buildCalendarDays(calendarMonth), [calendarMonth]);
   const monthLabel = calendarMonth.toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
+  const quickDates = useMemo(() => getQuickDates(), []);
 
   const toggleCategory = (cat: string) => {
     setSelectedCategories((prev) =>
@@ -155,26 +220,36 @@ export default function FilterSheet({ visible, onClose, onApply, categories }: F
       date: selectedDate,
       priceMin: Math.min(priceMin, priceMax),
       priceMax: Math.max(priceMin, priceMax),
+      tags: selectedTags,
     });
     onClose();
   };
 
   const handleClear = () => {
     setSelectedCategories([]);
+    setSelectedTags([]);
     setSelectedPrice('Todos');
     setSelectedDate('');
     setPriceMin(0);
     setPriceMax(30000);
   };
 
-  const hasFilters = selectedCategories.length > 0 || selectedPrice !== 'Todos' || selectedDate !== '';
+  const hasFilters = selectedCategories.length > 0 || selectedTags.length > 0 || selectedPrice !== 'Todos' || selectedDate !== '';
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
         <TouchableOpacity style={styles.backdrop} onPress={onClose} activeOpacity={1} />
-        <View style={styles.sheet}>
-          <View style={styles.sheetHandle} />
+        <Animated.View 
+          style={[
+            styles.sheet, 
+            { transform: [{ translateY }] },
+            { paddingBottom: Math.max(insets.bottom, 24) }
+          ]}
+        >
+          <View {...panResponder.panHandlers}>
+            <View style={styles.sheetHandle} />
+          </View>
           <ScrollView showsVerticalScrollIndicator={false} style={styles.scroll} contentContainerStyle={styles.scrollContent}>
             <View style={styles.header}>
               <Text style={styles.headerTitle}>Filtros</Text>
@@ -202,6 +277,30 @@ export default function FilterSheet({ visible, onClose, onApply, categories }: F
                 ))}
               </View>
             </View>
+
+            {allTags && allTags.length > 0 && (
+              <View style={styles.section}>
+                <Text style={styles.sectionLabel}>TAGS</Text>
+                <View style={styles.chipsWrap}>
+                  {allTags.map((tag) => (
+                    <TouchableOpacity
+                      key={tag}
+                      style={[styles.chip, selectedTags.includes(tag) && styles.chipActive]}
+                      onPress={() =>
+                        setSelectedTags((prev) =>
+                          prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
+                        )
+                      }
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[styles.chipText, selectedTags.includes(tag) && styles.chipTextActive]}>
+                        #{tag.toUpperCase()}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            )}
 
             <View style={styles.section}>
               <Text style={styles.sectionLabel}>PRECIO</Text>
@@ -233,6 +332,20 @@ export default function FilterSheet({ visible, onClose, onApply, categories }: F
 
             <View style={styles.section}>
               <Text style={styles.sectionLabel}>FECHA</Text>
+              <View style={styles.quickDatesRow}>
+                {quickDates.map((item) => (
+                  <TouchableOpacity
+                    key={item.label}
+                    style={[styles.quickDateButton, selectedDate === item.date && styles.quickDateActive]}
+                    onPress={() => setSelectedDate(selectedDate === item.date ? '' : item.date)}
+                  >
+                    <Text style={[styles.quickDateText, selectedDate === item.date && styles.quickDateTextActive]}>
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              
               <View style={styles.calendarHeader}>
                 <TouchableOpacity onPress={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1))}>
                   <MaterialIcons name="chevron-left" size={24} color={COLORS.primary} />
@@ -270,7 +383,7 @@ export default function FilterSheet({ visible, onClose, onApply, categories }: F
               <Text style={styles.applyText}>Aplicar filtros</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -278,7 +391,7 @@ export default function FilterSheet({ visible, onClose, onApply, categories }: F
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { flex: 1 },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: {
     backgroundColor: 'rgba(255,255,255,0.98)',
     borderTopLeftRadius: 32,
@@ -350,7 +463,19 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
     elevation: 3,
   },
-  calendarHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  quickDatesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
+  quickDateButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: COLORS.surfaceContainerLow,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+  },
+  quickDateActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+  quickDateText: { fontFamily: 'Sora_600', fontSize: 12, color: COLORS.onSurfaceVariant },
+  quickDateTextActive: { color: COLORS.onPrimary },
+  calendarHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, marginTop: 8 },
   monthText: { fontFamily: 'Sora_700', fontSize: 15, color: COLORS.onSurface, textTransform: 'capitalize' },
   weekRow: { flexDirection: 'row', marginBottom: 4 },
   weekDay: { flex: 1, textAlign: 'center', fontFamily: 'Sora_600', fontSize: 11, color: COLORS.outline },
@@ -359,7 +484,7 @@ const styles = StyleSheet.create({
   dayCellActive: { backgroundColor: COLORS.primary },
   dayText: { fontFamily: 'Sora_600', fontSize: 13, color: COLORS.onSurfaceVariant },
   dayTextActive: { color: COLORS.onPrimary },
-  actions: { padding: 24, paddingTop: 8 },
+  actions: { paddingHorizontal: 24, paddingTop: 8 },
   applyButton: { backgroundColor: COLORS.primary, paddingVertical: 16, borderRadius: RADIUS.lg, alignItems: 'center' },
   applyText: { fontFamily: 'Sora_700', fontSize: 14, color: COLORS.onPrimary },
 });

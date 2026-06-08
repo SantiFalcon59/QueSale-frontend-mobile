@@ -7,6 +7,7 @@ import 'react-native-reanimated';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useColorScheme } from '@/components/useColorScheme';
 import { AuthProvider } from '../contexts/AuthContext';
+import { DrawerProvider } from '../components/DrawerProvider';
 import BackgroundGradient from '../components/BackgroundGradient';
 
 export {
@@ -53,7 +54,9 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <RootLayoutNav />
+        <DrawerProvider>
+          <RootLayoutNav />
+        </DrawerProvider>
       </AuthProvider>
     </QueryClientProvider>
   );
@@ -69,6 +72,8 @@ function RootLayoutNav() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="(auth)" options={{ headerShown: false, presentation: Platform.OS === 'web' ? 'modal' : 'card' }} />
           <Stack.Screen name="notifications" options={{ headerShown: false }} />
+          <Stack.Screen name="tickets" options={{ title: 'Mis Entradas' }} />
+          <Stack.Screen name="qr-reader" options={{ title: 'Escáner QR', headerShown: false }} />
           <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
         </Stack>
       </BackgroundGradient>

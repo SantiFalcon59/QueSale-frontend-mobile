@@ -79,6 +79,7 @@ export default function ExploreScreen() {
     date: '',
     priceMin: 0,
     priceMax: 60000,
+    tags: [],
   });
 
   const { data: apiCategories } = useQuery({
@@ -103,6 +104,9 @@ export default function ExploreScreen() {
         params.set('dateFrom', `${appliedFilters.date}T00:00:00.000Z`);
         params.set('dateTo', `${appliedFilters.date}T23:59:59.999Z`);
       }
+      if (appliedFilters.tags.length > 0) {
+        params.set('tags', appliedFilters.tags.join(','));
+      }
       return api.getEventsWithFilters(params.toString());
     },
   });
@@ -113,6 +117,8 @@ export default function ExploreScreen() {
     : [];
   const uniqueCategories = [...new Set(['Para ti', ...categoriesList, ...FALLBACK_CATEGORIES.filter(c => c !== 'Para ti')])];
 
+  const allTags = [...new Set(eventsList.flatMap((e: any) => e.tags || []))].slice(0, 30);
+
   return (
     <View style={styles.container}>
       <Header />
@@ -121,6 +127,7 @@ export default function ExploreScreen() {
         onClose={() => setFilterVisible(false)}
         onApply={setAppliedFilters}
         categories={categoriesList}
+        allTags={allTags}
       />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         <View style={styles.searchSection}>

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -9,14 +9,15 @@ import {
   Alert,
   ActivityIndicator,
   Platform,
+  TextInput,
 } from 'react-native';
 import { router } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import Header from '../../components/Header';
-import { COLORS, TYPOGRAPHY } from '../../utils/constants';
+import { COLORS, TYPOGRAPHY, RADIUS } from '../../utils/constants';
 import { EditProfileModal } from '../../components/EditProfileModal';
 
 function formatCount(n: number): string {
@@ -26,8 +27,11 @@ function formatCount(n: number): string {
 
 export default function ProfileScreen() {
   const { user, profile, signOut, isAuthenticated, loading } = useAuth();
-  const [activeTab, setActiveTab] = React.useState('WALL');
-  const [editModalVisible, setEditModalVisible] = React.useState(false);
+  const [activeTab, setActiveTab] = useState('WALL');
+  const [editModalVisible, setEditModalVisible] = useState(false);
+  const [newPost, setNewPost] = useState('');
+  const [posting, setPosting] = useState(false);
+  const queryClient = useQueryClient();
 
   const { data: profileData, isLoading: profileLoading, error: profileError, refetch: refetchProfile } = useQuery({
     queryKey: ['profile'],
@@ -36,6 +40,24 @@ export default function ProfileScreen() {
   });
 
   const combinedProfile = profileData || profile;
+
+  const createPostMutation = useMutation({
+    mutationFn: (content: string) => api.createWallPost('user_profile', combinedProfile.id, content),
+    onSuccess: () => {
+      setNewPost('');
+      queryClient.invalidateQueries({ queryKey: ['wallPosts', combinedProfile?.id] });
+    },
+    onError: (err: any) => {
+      Alert.alert('Error', err.message || 'No se pudo crear la publicación');
+    },
+    onSettled: () => setPosting(false),
+  });
+
+  const handleCreatePost = () => {
+    if (!newPost.trim()) return;
+    setPosting(true);
+    createPostMutation.mutate(newPost.trim());
+  };
 
   const handleSignOut = () => {
     Alert.alert(
@@ -198,6 +220,29 @@ export default function ProfileScreen() {
         <View style={styles.tabContent}>
           {activeTab === 'WALL' && (
             <View>
+              {isAuthenticated && combinedProfile?.id === profile?.id && (
+                <View style={styles.createPostCard}>
+                  <TextInput
+                    style={styles.postInput}
+                    placeholder="Escribe algo en tu muro..."
+                    placeholderTextColor={COLORS.outline}
+                    value={newPost}
+                    onChangeText={setNewPost}
+                    multiline
+                  />
+                  <TouchableOpacity 
+                    style={[styles.postButton, (!newPost.trim() || posting) && styles.postButtonDisabled]}
+                    onPress={handleCreatePost}
+                    disabled={!newPost.trim() || posting}
+                  >
+                    {posting ? (
+                      <ActivityIndicator color="#fff" size="small" />
+                    ) : (
+                      <Text style={styles.postButtonText}>Publicar</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              )}
               {wallLoading ? (
                 <ActivityIndicator color={COLORS.primary} style={{ marginVertical: 24 }} />
               ) : wallPosts.length > 0 ? (
@@ -576,6 +621,40 @@ const styles = StyleSheet.create({
   },
   tabContent: {
     padding: 16,
+  },
+  createPostCard: {
+    backgroundColor: COLORS.surfaceContainerLowest,
+    padding: 16,
+    borderRadius: 16,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    gap: 12,
+  },
+  postInput: {
+    fontFamily: 'Sora',
+    fontSize: 14,
+    color: COLORS.onSurface,
+    minHeight: 80,
+    textAlignVertical: 'top',
+  },
+  postButton: {
+    backgroundColor: COLORS.primary,
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    alignSelf: 'flex-end',
+    minWidth: 100,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  postButtonDisabled: {
+    opacity: 0.5,
+  },
+  postButtonText: {
+    fontFamily: 'Sora_700',
+    fontSize: 14,
+    color: COLORS.onPrimary,
   },
   emptyState: {
     alignItems: 'center',

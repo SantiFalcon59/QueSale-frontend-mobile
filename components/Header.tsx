@@ -1,18 +1,36 @@
 import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useDrawer } from './DrawerProvider';
 import { COLORS, TYPOGRAPHY } from '../utils/constants';
 
-export default function Header() {
+interface HeaderProps {
+  onMenuPress?: () => void;
+}
+
+export default function Header({ onMenuPress }: HeaderProps) {
+  const insets = useSafeAreaInsets();
+  const { openDrawer } = useDrawer();
+  
   return (
-    <View style={styles.header}>
-      <TouchableOpacity
-        style={styles.iconButton}
-        onPress={() => router.push('/explore')}
-        activeOpacity={0.7}
-      >
-        <MaterialIcons name="search" size={24} color={COLORS.primary} />
-      </TouchableOpacity>
+    <View style={[styles.header, { paddingTop: Platform.OS === 'web' ? 0 : insets.top, height: (Platform.OS === 'web' ? 64 : 64 + insets.top) }]}>
+      <View style={styles.leftContainer}>
+        <TouchableOpacity
+          style={styles.iconButton}
+          onPress={onMenuPress || openDrawer}
+          activeOpacity={0.7}
+        >
+          <MaterialIcons name="menu" size={24} color={COLORS.primary} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.iconButton, { marginLeft: 4 }]}
+          onPress={() => router.push('/explore')}
+          activeOpacity={0.7}
+        >
+          <MaterialIcons name="search" size={24} color={COLORS.primary} />
+        </TouchableOpacity>
+      </View>
       <Text style={styles.title}>QueSale</Text>
       <TouchableOpacity
         style={styles.iconButton}
@@ -31,8 +49,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    height: 64,
-    backgroundColor: 'rgba(250, 248, 255, 0.7)',
+    backgroundColor: 'rgba(250, 248, 255, 0.95)',
     borderBottomWidth: 0,
     ...Platform.select({
       web: {
@@ -46,6 +63,10 @@ const styles = StyleSheet.create({
         elevation: 2,
       },
     }),
+  },
+  leftContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   title: {
     fontFamily: 'Sora_700',

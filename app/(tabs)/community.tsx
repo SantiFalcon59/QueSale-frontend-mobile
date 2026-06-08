@@ -100,12 +100,32 @@ function OrganizerCard({ organizer, onFollow, onUnfollow, isFollowing }: {
 }
 
 function FeedTab() {
-  type Recs = { users: any[]; organizers: any[] };
-  const { data: recommendations, isLoading } = useQuery<Recs>({
-    queryKey: ['community-feed'],
-    queryFn: () => api.getRecommendations().catch(() => ({ users: [], organizers: [] })) as any,
+  const { isAuthenticated } = useAuth();
+  const { data: posts, isLoading } = useQuery<any[]>({
+    queryKey: ['community-social-feed'],
+    queryFn: () => api.getSocialFeed().catch(() => []) as any,
+    enabled: isAuthenticated,
   });
-  const fallback: Recs = { users: [], organizers: [] };
+
+  if (!isAuthenticated) {
+    return (
+      <View style={styles.centerWrapper}>
+        <MaterialIcons name="lock-outline" size={48} color={COLORS.outline} />
+        <Text style={styles.emptyTitle}>Iniciá sesión</Text>
+        <Text style={styles.emptyDesc}>Necesitás iniciar sesión para ver el feed social.</Text>
+        <TouchableOpacity
+          style={styles.authButton}
+          onPress={() => {
+            const prefix = Platform.OS === 'web' ? '/(auth)' : '/(tabs)';
+            router.push(`${prefix}/login` as any);
+          }}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.authButtonText}>Iniciar Sesión</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -115,39 +135,53 @@ function FeedTab() {
     );
   }
 
-  const { users, organizers } = (recommendations || fallback);
+  const feedItems = Array.isArray(posts) ? posts : [];
 
-  if (users.length === 0 && organizers.length === 0) {
+  if (feedItems.length === 0) {
     return (
       <View style={styles.centerWrapper}>
-        <MaterialCommunityIcons name="account-group" size={64} color={COLORS.outline} />
+        <MaterialCommunityIcons name="post" size={64} color={COLORS.outline} />
         <Text style={styles.emptyTitle}>Sin actividad reciente</Text>
         <Text style={styles.emptyDesc}>
-          Explorá la comunidad para descubrir usuarios y organizaciones.
+          Seguí a personas y organizaciones o guardá eventos para ver su actividad acá.
         </Text>
         <Text style={styles.emptyHint}>Usá la pestaña Explorar para empezar</Text>
       </View>
     );
   }
 
+  const formatDate = (dateStr: string) => {
+    const date = new Date(dateStr);
+    return date.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
+  };
+
   return (
     <ScrollView contentContainerStyle={styles.tabContent}>
-      {users.length > 0 && (
-        <>
-          <Text style={styles.sectionTitle}>Usuarios recomendados</Text>
-          {users.map((u: any) => (
-            <UserCard key={u.id_user} user={u} />
-          ))}
-        </>
-      )}
-      {organizers.length > 0 && (
-        <>
-          <Text style={styles.sectionTitle}>Organizaciones recomendadas</Text>
-          {organizers.map((o: any) => (
-            <OrganizerCard key={o.id_organizer} organizer={o} />
-          ))}
-        </>
-      )}
+      {feedItems.map((post: any, idx: number) => (
+        <View key={post.id_post || idx} style={styles.feedPostCard}>
+          <View style={styles.postHeader}>
+            <Image 
+              source={{ uri: getImageUrl(post.author_photo_url) || PLACEHOLDER_IMAGE }} 
+              style={styles.postAvatar} 
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.postAuthorName}>{post.author}</Text>
+              <Text style={styles.postDate}>{formatDate(post.created_at)} en {post.wall_type === 'event' ? 'un evento' : 'su muro'}</Text>
+            </View>
+          </View>
+          <Text style={styles.postContent}>{post.content}</Text>
+          <View style={styles.postActions}>
+            <View style={styles.postAction}>
+              <MaterialIcons name="favorite-border" size={20} color={COLORS.onSurfaceVariant} />
+              <Text style={styles.postActionText}>{post.reactions?.like || 0}</Text>
+            </View>
+            <View style={styles.postAction}>
+              <MaterialIcons name="chat-bubble-outline" size={20} color={COLORS.onSurfaceVariant} />
+              <Text style={styles.postActionText}>{post.comments?.length || 0}</Text>
+            </View>
+          </View>
+        </View>
+      ))}
     </ScrollView>
   );
 }
@@ -492,5 +526,59 @@ const styles = StyleSheet.create({
     fontFamily: 'Sora_700',
     fontSize: 14,
     color: COLORS.onPrimary,
+  },
+  feedPostCard: {
+    backgroundColor: COLORS.surfaceContainerLowest,
+    padding: 16,
+    borderRadius: RADIUS.lg,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+  },
+  postHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 12,
+  },
+  postAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.surfaceContainerHigh,
+  },
+  postAuthorName: {
+    fontFamily: 'Sora_700',
+    fontSize: 14,
+    color: COLORS.onSurface,
+  },
+  postDate: {
+    fontFamily: 'Sora',
+    fontSize: 12,
+    color: COLORS.onSurfaceVariant,
+  },
+  postContent: {
+    fontFamily: 'Sora',
+    fontSize: 14,
+    color: COLORS.onSurface,
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  postActions: {
+    flexDirection: 'row',
+    gap: 24,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.outlineVariant,
+    paddingTop: 12,
+  },
+  postAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  postActionText: {
+    fontFamily: 'Sora_600',
+    fontSize: 13,
+    color: COLORS.onSurfaceVariant,
   },
 });

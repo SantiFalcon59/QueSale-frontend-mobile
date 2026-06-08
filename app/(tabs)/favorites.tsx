@@ -11,7 +11,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { api } from '../../services/api';
-import { COLORS } from '../../utils/constants';
+import { COLORS, getImageUrl, PLACEHOLDER_IMAGE } from '../../utils/constants';
 import { useAuth } from '../../contexts/AuthContext';
 import { LoginPromptModal } from '../../components/LoginPromptModal';
 
@@ -83,7 +83,7 @@ export default function FavoritesScreen() {
     >
       <Image
         source={{
-          uri: item.thumbnail_url || 'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?w=800',
+          uri: getImageUrl(item.thumbnail_url) || PLACEHOLDER_IMAGE,
         }}
         style={styles.cardImage}
       />
