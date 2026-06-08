@@ -1,0 +1,59 @@
+# Dependencies
+node_modules/
+
+# Expo
+.expo/
+.expo-shared/
+dist/
+web-build/
+expo-env.d.ts
+
+# Build outputs
+*.apk
+*.aab
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Native generated folders
+/android
+/ios
+
+# Metro
+.metro-health-check*
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# TypeScript
+*.tsbuildinfo
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+
+# Certificates & Secrets
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+
+# EAS
+credentials.json
+
+# IDEs
+.vscode/
+.idea/
+
+# Temporary files
+*.orig
+*.orig.*

@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "388984905641",
+    "project_id": "quesale-474c5",
+    "storage_bucket": "quesale-474c5.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:388984905641:android:507edf2e97565349d16eb8",
+        "android_client_info": {
+          "package_name": "com.quesale.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "388984905641-d25755dd9an32la1tbs5nsq9ji27hf0j.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.quesale.app",
+            "certificate_hash": "19c01bfe051fe7f77de0bacc70e4c339b7487f65"
+          }
+        },
+        {
+          "client_id": "388984905641-a9rblpmb30l25v85jgfcg383o0b5rtg7.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDjT34t68UmwwF8QvoVgbSDD47HodIVHHo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "388984905641-a9rblpmb30l25v85jgfcg383o0b5rtg7.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
