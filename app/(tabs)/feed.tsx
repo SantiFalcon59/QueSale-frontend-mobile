@@ -104,9 +104,28 @@ function FeedItem({ item, onLike, onShare, onTickets, onPress }: {
           <Text style={styles.dateBadgeText}>{formatEventDateFeed(item.date)}</Text>
         </View>
         <Text style={styles.eventTitle}>{item.title}</Text>
-        <View style={styles.locationRow}>
-          <MaterialIcons name="location-on" size={16} color="rgba(255,255,255,0.8)" />
-          <Text style={styles.locationText}>{getEventLocation(item)}</Text>
+        
+        <View style={styles.authorSection}>
+           <View style={styles.avatarWrap}>
+              <Image 
+                source={{ uri: item.creator?.profile?.photo_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${item.id_creator}` }} 
+                style={[styles.avatar, item.creator?.is_premium && { borderColor: '#D4AF37', borderWidth: 2 }]} 
+              />
+              {item.creator?.is_premium && (
+                <View style={styles.premiumBadge}>
+                  <MaterialIcons name="stars" size={10} color="#fff" />
+                </View>
+              )}
+           </View>
+           <View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Text style={[styles.authorName, item.creator?.is_premium && { color: '#D4AF37' }]}>
+                  {item.creator?.username || 'Usuario'}
+                </Text>
+                {item.creator?.is_premium && <MaterialIcons name="auto-awesome" size={12} color="#D4AF37" />}
+              </View>
+              <Text style={styles.locationTextSmall}>{getEventLocation(item)}</Text>
+           </View>
         </View>
       </View>
       <View pointerEvents="none" style={styles.nextTeaser}>
@@ -269,4 +288,39 @@ const styles = StyleSheet.create({
   nextBar: { width: 48, height: 4, backgroundColor: 'rgba(255,255,255,0.3)', borderRadius: 999 },
   centerState: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   centerText: { fontFamily: 'Sora', fontSize: 15, color: COLORS.onSurfaceVariant, marginTop: 16, textAlign: 'center' },
+  authorSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 12,
+  },
+  avatarWrap: {
+    position: 'relative',
+  },
+  avatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  premiumBadge: {
+    position: 'absolute',
+    bottom: -4,
+    right: -4,
+    backgroundColor: '#D4AF37',
+    borderRadius: 6,
+    padding: 2,
+    borderWidth: 1.5,
+    borderColor: '#000',
+  },
+  authorName: {
+    fontFamily: 'Sora_700',
+    fontSize: 14,
+    color: '#fff',
+  },
+  locationTextSmall: {
+    fontFamily: 'Sora',
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.6)',
+  },
 });

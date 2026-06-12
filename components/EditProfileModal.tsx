@@ -58,7 +58,15 @@ export function EditProfileModal({ visible, onClose, profile }: EditProfileModal
     });
 
     if (!result.canceled) {
-      setPhotoUri(result.assets[0].uri);
+      const asset = result.assets[0];
+      const isGif = asset.uri.toLowerCase().endsWith('.gif');
+      const isPremium = profile?.global_role === 'admin' || profile?.is_premium;
+
+      if (isGif && !isPremium) {
+        Alert.alert('Función Premium', 'Solo los usuarios Premium pueden usar GIFs como foto de perfil.');
+        return;
+      }
+      setPhotoUri(asset.uri);
     }
   };
 

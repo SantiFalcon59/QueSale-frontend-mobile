@@ -19,20 +19,24 @@ import { useAuth } from '../../contexts/AuthContext';
 import Header from '../../components/Header';
 import { COLORS, TYPOGRAPHY, RADIUS } from '../../utils/constants';
 import { EditProfileModal } from '../../components/EditProfileModal';
+import { PremiumModal } from '../../components/PremiumModal';
 
 function formatCount(n: number): string {
   if (n >= 1000) return (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace('.', ',') + 'k';
   return String(n);
 }
-
 export default function ProfileScreen() {
   const { user, profile, signOut, isAuthenticated, loading } = useAuth();
   const [activeTab, setActiveTab] = useState('WALL');
   const [editModalVisible, setEditModalVisible] = useState(false);
+  const [premiumModalVisible, setPremiumModalVisible] = useState(false);
   const [newPost, setNewPost] = useState('');
   const [posting, setPosting] = useState(false);
   const queryClient = useQueryClient();
 
+...
+
+  const isPremium = profileData?.is_premium || profile?.is_premium || profileData?.global_role === 'admin';
   const { data: profileData, isLoading: profileLoading, error: profileError, refetch: refetchProfile } = useQuery({
     queryKey: ['profile'],
     queryFn: () => api.getProfile(),
@@ -119,6 +123,7 @@ export default function ProfileScreen() {
   return (
     <View style={styles.container}>
       <Header />
+      <PremiumModal visible={premiumModalVisible} onClose={() => setPremiumModalVisible(false)} />
       {profileLoading ? (
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
           <ActivityIndicator color={COLORS.primary} size="large" />
