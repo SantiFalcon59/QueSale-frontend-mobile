@@ -11,7 +11,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.quesale.app",
       "config": {
-        "googleMapsApiKey": "AIzaSyCJVggOg_sXh9_c5BvIVAYHCaRq1v9O91s"
+        "googleMapsApiKey": "AIzaSyDjT34t68UmwwF8QvoVgbSDD47HodIVHHo"
       },
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "QueSale necesita tu ubicación para mostrar eventos cercanos y filtrar por proximidad.",
@@ -22,7 +22,7 @@
     "android": {
       "config": {
         "googleMaps": {
-          "apiKey": "AIzaSyCJVggOg_sXh9_c5BvIVAYHCaRq1v9O91s"
+          "apiKey": "AIzaSyDjT34t68UmwwF8QvoVgbSDD47HodIVHHo"
         }
       },
       "adaptiveIcon": {
@@ -63,7 +63,7 @@
               "meta-data": [
                 {
                   "name": "com.google.android.geo.API_KEY",
-                  "value": "AIzaSyCJVggOg_sXh9_c5BvIVAYHCaRq1v9O91s"
+                  "value": "AIzaSyDjT34t68UmwwF8QvoVgbSDD47HodIVHHo"
                 }
               ]
             }
@@ -97,6 +97,13 @@
         {
           "icon": "./assets/images/icon.png",
           "color": "#732EE4"
+        }
+      ],
+      [
+        "react-native-google-mobile-ads",
+        {
+          "androidAppId": "ca-app-pub-3940256099942544~3347511713",
+          "iosAppId": "ca-app-pub-3940256099942544~1458002511"
         }
       ]
     ],

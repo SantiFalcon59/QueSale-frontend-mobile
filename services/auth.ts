@@ -27,16 +27,27 @@ try {
 }
 
 const firebaseConfig = {
-  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY || 'AIzaSyDummy',
-  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN || 'quesale-474c5.firebaseapp.com',
-  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || 'quesale-474c5',
-  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET || 'quesale-474c5.appspot.com',
-  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '123456789',
-  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID || '1:123456789:web:abc123',
+  apiKey: Constants.expoConfig?.extra?.firebaseApiKey || process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
+  authDomain: Constants.expoConfig?.extra?.firebaseAuthDomain || process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN || 'quesale-474c5.firebaseapp.com',
+  projectId: Constants.expoConfig?.extra?.firebaseProjectId || process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID || 'quesale-474c5',
+  storageBucket: Constants.expoConfig?.extra?.firebaseStorageBucket || process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET || 'quesale-474c5.appspot.com',
+  messagingSenderId: Constants.expoConfig?.extra?.firebaseMessagingSenderId || process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || '388984905641',
+  appId: Constants.expoConfig?.extra?.firebaseAppId || process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
 };
 
+console.log("DEBUG: Full Expo Constants Extra:", JSON.stringify(Constants.expoConfig?.extra, null, 2));
+console.log("DEBUG: EXPO_PUBLIC_FIREBASE_API_KEY from process.env:", process.env.EXPO_PUBLIC_FIREBASE_API_KEY);
+console.log("DEBUG: Final firebaseConfig:", JSON.stringify(firebaseConfig, null, 2));
+
 if (getApps().length === 0) {
-  initializeApp(firebaseConfig);
+  try {
+    console.log("DEBUG: Initializing Firebase...");
+    initializeApp(firebaseConfig);
+    console.log("DEBUG: Firebase initialized successfully.");
+  } catch (e: any) {
+    console.error("DEBUG: Firebase init CRASH:", e);
+    console.error("DEBUG: Stack Trace:", e.stack);
+  }
 }
 
 const auth = getAuth();
@@ -102,21 +113,6 @@ export const authService = {
 
   async signInWithGoogleNative() {
     try {
-      if (GoogleSignin) {
-        const webClientId = process.env.EXPO_PUBLIC_WEB_CLIENT_ID;
-        if (webClientId) {
-          try {
-            GoogleSignin.configure({
-              webClientId,
-              offlineAccess: true,
-              forceCodeForRefreshToken: true,
-            });
-          } catch (e) {
-            // Already configured or other non-fatal error
-          }
-        }
-      }
-      
       await GoogleSignin.hasPlayServices();
       const userInfo = await GoogleSignin.signIn();
       const idToken = userInfo.data?.idToken;

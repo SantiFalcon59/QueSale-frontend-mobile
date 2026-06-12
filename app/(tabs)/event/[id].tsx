@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Alert,
   Dimensions,
+  Linking,
 } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -97,8 +98,12 @@ export default function EventDetailScreen() {
 
   const purchaseMutation = useMutation({
     mutationFn: () => api.purchaseTicket(id),
-    onSuccess: () => {
-      Alert.alert('Éxito', 'Entrada comprada correctamente');
+    onSuccess: (data: any) => {
+      if (data.payment_required && data.init_point) {
+        Linking.openURL(data.init_point);
+        return;
+      }
+      Alert.alert('¡Éxito!', 'Entrada adquirida correctamente');
       queryClient.invalidateQueries({ queryKey: ['tickets'] });
     },
     onError: (error: any) => {

@@ -21,6 +21,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { LoginPromptModal } from '../../components/LoginPromptModal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatEventDateFeed, getEventId, getEventImage, getEventLocation } from '../../utils/events';
+import { AdBanner } from '../../components/AdBanner';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
 
 const HEADER_HEIGHT = 64;
 
@@ -128,11 +130,18 @@ export default function FeedScreen() {
   });
 
   const eventsList = Array.isArray(events)
-    ? events.map((event: any) => ({
-        ...event,
-        id: getEventId(event),
-        image: getEventImage(event),
-      }))
+    ? events.flatMap((event: any, index: number) => {
+        const mapped = {
+          ...event,
+          id: getEventId(event),
+          image: getEventImage(event),
+          isAd: false,
+        };
+        if ((index + 1) % 4 === 0) {
+          return [mapped, { id: `ad-${index}`, isAd: true }];
+        }
+        return [mapped];
+      })
     : [];
 
   const handleRequireAuth = (callback: () => void) => {
@@ -144,17 +153,30 @@ export default function FeedScreen() {
   };
 
   const renderItem = useCallback(
-    ({ item }: { item: any }) => (
-      <View style={{ width, height: itemHeight }}>
-        <FeedItem
-          item={item}
-          onPress={() => router.push(`/event/${item.id}`)}
-          onLike={() => handleRequireAuth(() => {})}
-          onShare={() => handleRequireAuth(() => {})}
-          onTickets={() => handleRequireAuth(() => router.push(`/event/${item.id}`))}
-        />
-      </View>
-    ),
+    ({ item }: { item: any }) => {
+      if (item.isAd) {
+        return (
+          <View style={{ width, height: itemHeight, justifyContent: 'center', alignItems: 'center', backgroundColor: '#000' }}>
+            <View style={{ backgroundColor: 'rgba(255,255,255,0.05)', padding: 20, borderRadius: 32, borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)', width: width - 40, alignItems: 'center' }}>
+              <Text style={{ color: 'rgba(255,255,255,0.4)', fontSize: 10, fontFamily: 'Sora_700', textTransform: 'uppercase', letterSpacing: 2, marginBottom: 20 }}>Contenido Patrocinado</Text>
+              <AdBanner size={BannerAdSize.MEDIUM_RECTANGLE} />
+              <Text style={{ color: 'rgba(255,255,255,0.2)', fontSize: 9, fontFamily: 'Sora', marginTop: 20 }}>Gracias por apoyar a QueSale</Text>
+            </View>
+          </View>
+        );
+      }
+      return (
+        <View style={{ width, height: itemHeight }}>
+          <FeedItem
+            item={item}
+            onPress={() => router.push(`/event/${item.id}`)}
+            onLike={() => handleRequireAuth(() => {})}
+            onShare={() => handleRequireAuth(() => {})}
+            onTickets={() => handleRequireAuth(() => router.push(`/event/${item.id}`))}
+          />
+        </View>
+      );
+    },
     [user, width, itemHeight],
   );
 

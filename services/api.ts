@@ -132,10 +132,10 @@ export const api = {
     }),
 
   getEvents: (page = 1, limit = 50) =>
-    apiRequest(`/api/events?page=${page}&limit=${limit}`),
+    apiRequest(`/api/events?page=${page}&limit=${limit}`, { auth: true }),
 
   getEventsWithFilters: (queryString: string) =>
-    apiRequest(`/api/events?${queryString}`),
+    apiRequest(`/api/events?${queryString}`, { auth: true }),
 
   getEventDetails: (eventId: string) =>
     apiRequest(`/api/events/${encodeURIComponent(eventId)}`),
@@ -291,6 +291,12 @@ export const api = {
 
   checkIsFollowing: (userId: string) =>
     apiRequest(`/api/community/users/${userId}/is-following`, { auth: true }),
+
+  getAIRecommendations: (limit = 10) =>
+    apiRequest(`/api/recommendations?limit=${limit}`, { auth: true }),
+
+  getTrendingEvents: (limit = 10) =>
+    apiRequest(`/api/recommendations/trending?limit=${limit}`),
 
   getRecommendations: () =>
     apiRequest('/api/community/recommendations', { auth: true }),

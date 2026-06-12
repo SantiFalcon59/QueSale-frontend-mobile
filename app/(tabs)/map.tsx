@@ -10,7 +10,7 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
-} from 'react-native';
+ } from 'react-native';
 import { router } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
@@ -18,6 +18,8 @@ import { api } from '../../services/api';
 import Header from '../../components/Header';
 import { COLORS, TYPOGRAPHY, RADIUS } from '../../utils/constants';
 import { formatEventDateShort, getEventCategory, getEventId, getEventImage } from '../../utils/events';
+import { AdBanner } from '../../components/AdBanner';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -55,11 +57,11 @@ export default function MapScreen() {
   const [tracksViewChanges, setTracksViewChanges] = useState(true);
   const mapRef = useRef<any>(null);
 
-  const { data: events, isLoading, error: eventsError } = useQuery({
+  const { data: eventsRes, isLoading, error: eventsError } = useQuery({
     queryKey: ['map-events', activeCategory],
     queryFn: () => {
-      if (activeCategory === 'Para ti') return api.getEvents(1, 100);
-      return api.getEventsWithFilters(`page=1&limit=100&category=${encodeURIComponent(activeCategory)}`);
+      const params = `page=1&limit=100&category=${activeCategory !== 'Para ti' ? encodeURIComponent(activeCategory) : ''}`;
+      return api.getEventsWithFilters(params);
     },
   });
 
@@ -68,10 +70,12 @@ export default function MapScreen() {
     queryFn: () => api.getCategories(),
   });
 
-  const eventsList = Array.isArray(events) ? events : [];
+  const eventsList = (eventsRes as any)?.events || (eventsRes as any)?.data || (Array.isArray(eventsRes) ? eventsRes : []);
+  const totalActive = (eventsRes as any)?.totalActive || 0;
 
-  const markers: EventMarker[] = eventsList
+  const markers: any[] = eventsList
     .filter((e: any) => e.latitude && e.longitude)
+    .slice(0, 100)
     .map((e: any, index: number) => ({
       id: getEventId(e) || `fallback-id-${index}`,
       title: e.title || 'Evento',
@@ -80,6 +84,7 @@ export default function MapScreen() {
       longitude: Number(e.longitude),
       category: getEventCategory(e),
       date: formatEventDateShort(e.date),
+      score: e.score,
     }));
 
   useEffect(() => {
@@ -200,12 +205,17 @@ export default function MapScreen() {
                 onPress={() => handleMarkerPress(marker)}
                 tracksViewChanges={tracksViewChanges}
               >
-                <View style={styles.markerCustom}>
+                <View style={[styles.markerCustom, marker.score ? { borderColor: COLORS.primary } : {}]}>
                   {marker.image ? (
                     <Image source={{ uri: marker.image }} style={styles.markerImage} />
                   ) : (
                     <View style={[styles.markerImage, { backgroundColor: COLORS.primaryContainer, justifyContent: 'center', alignItems: 'center' }]}>
                       <MaterialIcons name="event" size={20} color={COLORS.onPrimaryContainer} />
+                    </View>
+                  )}
+                  {marker.score && (
+                    <View style={styles.markerMatchBadge}>
+                       <Text style={styles.markerMatchText}>{Math.round(marker.score)}%</Text>
                     </View>
                   )}
                 </View>
@@ -277,6 +287,17 @@ export default function MapScreen() {
             <MaterialIcons name="remove" size={20} color={COLORS.onSurface} />
           </TouchableOpacity>
         </View>
+
+        {/* Floating Stats */}
+        <View style={styles.statsFloating}>
+           <View style={styles.statsBadge}>
+              <View style={styles.statsDot} />
+              <Text style={styles.statsText}>{markers.length} Eventos mostrados</Text>
+              <View style={styles.statsDivider} />
+              <Text style={styles.statsTextSecondary}>{totalActive} Activos</Text>
+           </View>
+        </View>
+
         {/* My Location FAB */}
         <TouchableOpacity style={styles.locationFab} onPress={handleCenterUser} activeOpacity={0.7}>
           <MaterialIcons name="my-location" size={22} color={COLORS.primary} />
@@ -286,6 +307,11 @@ export default function MapScreen() {
       {selectedMarker && (
         <View style={styles.bottomSheet}>
           <View style={styles.sheetHandle} />
+
+          <View style={styles.sheetAd}>
+             <AdBanner size={BannerAdSize.BANNER} />
+          </View>
+
           <View style={styles.sheetContent}>
             <View style={styles.sheetImageWrap}>
               {selectedMarker.image ? (
@@ -616,5 +642,68 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  statsFloating: {
+    position: 'absolute',
+    top: 80,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 5,
+  },
+  statsBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    gap: 8,
+  },
+  statsDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: COLORS.primary,
+  },
+  statsText: {
+    color: '#fff',
+    fontSize: 10,
+    fontFamily: 'Sora_700',
+    textTransform: 'uppercase',
+  },
+  statsDivider: {
+    width: 1,
+    height: 10,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+  },
+  statsTextSecondary: {
+    color: 'rgba(255,255,255,0.5)',
+    fontSize: 9,
+    fontFamily: 'Sora_600',
+    textTransform: 'uppercase',
+  },
+  sheetAd: {
+    paddingHorizontal: 24,
+    paddingVertical: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(0,0,0,0.05)',
+    marginBottom: 8,
+  },
+  markerMatchBadge: {
+    position: 'absolute',
+    bottom: -2,
+    right: -2,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: '#fff',
+  },
+  markerMatchText: {
+    color: '#fff',
+    fontSize: 7,
+    fontFamily: 'Sora_800',
   },
 });

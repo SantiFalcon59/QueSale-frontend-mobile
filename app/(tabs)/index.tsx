@@ -19,6 +19,8 @@ import Header from '../../components/Header';
 import AnimatedPress from '../../components/AnimatedPress';
 import { COLORS, TYPOGRAPHY } from '../../utils/constants';
 import { formatEventDateShort, getEventId, getEventImage, getEventLocation } from '../../utils/events';
+import { AdBanner } from '../../components/AdBanner';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
 
 const { width } = Dimensions.get('window');
 
@@ -76,6 +78,7 @@ function EventCard({ event, index }: { event: any; index: number }) {
 
 export default function HomeScreen() {
   const fadeAnim = useRef(new Animated.Value(0)).current;
+  const { user } = useAuth();
 
   const { data: categories } = useQuery({
     queryKey: ['home-categories'],
@@ -87,8 +90,21 @@ export default function HomeScreen() {
     queryFn: () => api.getEvents(1, 10),
   });
 
+  const { data: recommended } = useQuery({
+    queryKey: ['home-recommended', user?.uid],
+    queryFn: () => api.getAIRecommendations(6),
+    enabled: !!user,
+  });
+
+  const { data: trending } = useQuery({
+    queryKey: ['home-trending'],
+    queryFn: () => api.getTrendingEvents(6),
+  });
+
   const categoriesList = Array.isArray(categories) ? categories.slice(0, 8) : [];
   const eventsList = Array.isArray(events) ? events : [];
+  const recommendedList = Array.isArray(recommended) ? recommended : [];
+  const trendingList = Array.isArray(trending) ? trending : [];
 
   const featuredEvent = eventsList.find((e: any) => e.featured) || eventsList[0];
 
@@ -167,6 +183,68 @@ export default function HomeScreen() {
             )}
           </ScrollView>
         </View>
+        {/* AI Recommendations */}
+        {recommendedList.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionTitleRow}>
+                <MaterialIcons name="auto-awesome" size={20} color={COLORS.primary} />
+                <Text style={styles.sectionTitle}>Para Ti</Text>
+              </View>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScroll}>
+              {recommendedList.map((event: any, i: number) => (
+                <TouchableOpacity 
+                  key={event.id_event || i} 
+                  style={styles.compactCard}
+                  onPress={() => router.push(`/event/${event.id_event}`)}
+                  activeOpacity={0.8}
+                >
+                  <Image source={{ uri: getEventImage(event) }} style={styles.compactCardImage} />
+                  <View style={styles.compactCardOverlay} />
+                  <Text style={styles.compactCardTitle} numberOfLines={1}>{event.title}</Text>
+                  {event.score && (
+                    <View style={styles.matchBadge}>
+                      <Text style={styles.matchText}>{Math.round(event.score)}% Match</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
+        {/* Ad Banner */}
+        <View style={styles.adSection}>
+           <AdBanner size={BannerAdSize.BANNER} />
+        </View>
+
+        {/* Trending */}
+        {trendingList.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <View style={styles.sectionTitleRow}>
+                <MaterialIcons name="trending-up" size={20} color={COLORS.secondary} />
+                <Text style={styles.sectionTitle}>Tendencias</Text>
+              </View>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalScroll}>
+              {trendingList.map((event: any, i: number) => (
+                <TouchableOpacity 
+                  key={event.id_event || i} 
+                  style={styles.compactCard}
+                  onPress={() => router.push(`/event/${event.id_event}`)}
+                  activeOpacity={0.8}
+                >
+                  <Image source={{ uri: getEventImage(event) }} style={styles.compactCardImage} />
+                  <View style={styles.compactCardOverlay} />
+                  <Text style={styles.compactCardTitle} numberOfLines={1}>{event.title}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        )}
+
         {/* Feed Personalizado */}
         <View style={styles.feedSection}>
           <View style={styles.feedHeader}>
@@ -587,5 +665,71 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
     textTransform: 'uppercase',
     letterSpacing: 1,
+  },
+  section: {
+    paddingVertical: 16,
+    gap: 16,
+  },
+  sectionHeader: {
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+  },
+  sectionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  horizontalScroll: {
+    paddingHorizontal: 16,
+    gap: 16,
+  },
+  compactCard: {
+    width: 140,
+    height: 180,
+    borderRadius: 20,
+    overflow: 'hidden',
+    position: 'relative',
+    backgroundColor: '#000',
+  },
+  compactCardImage: {
+    width: '100%',
+    height: '100%',
+    opacity: 0.6,
+  },
+  compactCardOverlay: {
+    position: 'absolute',
+    inset: 0,
+    backgroundColor: 'rgba(0,0,0,0.2)',
+  },
+  compactCardTitle: {
+    position: 'absolute',
+    bottom: 12,
+    left: 12,
+    right: 12,
+    color: '#fff',
+    fontFamily: 'Sora_700',
+    fontSize: 10,
+    textTransform: 'uppercase',
+  },
+  matchBadge: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  matchText: {
+    color: '#fff',
+    fontSize: 8,
+    fontFamily: 'Sora_800',
+  },
+  adSection: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    alignItems: 'center',
   },
 });

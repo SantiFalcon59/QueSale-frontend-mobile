@@ -23,6 +23,8 @@ import {
   getEventImage,
   getEventLocation,
 } from '../../utils/events';
+import { AdBanner } from '../../components/AdBanner';
+import { BannerAdSize } from 'react-native-google-mobile-ads';
 
 const FALLBACK_CATEGORIES = ['Para ti', 'Anime', 'Cosplay', 'Gaming', 'K-Pop', 'Tech', 'Cultura Pop', 'Arte'];
 
@@ -87,8 +89,8 @@ export default function ExploreScreen() {
     queryFn: () => api.getCategories(),
   });
 
-  const { data: events, isLoading } = useQuery({
-    queryKey: ['explore-events', activeCategory, debouncedSearch, appliedFilters],
+  const { data: eventsRes, isLoading } = useQuery({
+    queryKey: ['explore-events', activeCategory, debouncedSearch, appliedFilters, user?.uid],
     queryFn: () => {
       const params = new URLSearchParams({ page: '1', limit: '50' });
       const category = appliedFilters.categories[0] || (activeCategory !== 'Para ti' ? activeCategory : '');
@@ -111,7 +113,9 @@ export default function ExploreScreen() {
     },
   });
 
-  const eventsList = Array.isArray(events) ? events : [];
+  const eventsList = (eventsRes as any)?.events || (eventsRes as any)?.data || (Array.isArray(eventsRes) ? eventsRes : []);
+  const totalMatches = (eventsRes as any)?.total || eventsList.length;
+  const totalActive = (eventsRes as any)?.totalActive || totalMatches;
   const categoriesList = Array.isArray(apiCategories)
     ? apiCategories.map((c: any) => typeof c === 'string' ? c : c.name || c.label || '').filter(Boolean)
     : [];
@@ -160,9 +164,18 @@ export default function ExploreScreen() {
               </TouchableOpacity>
             ))}
           </ScrollView>
-        </View>
+          </View>
 
-        <View style={styles.eventsSection}>
+          <View style={{ paddingHorizontal: 16, paddingVertical: 8 }}>
+            <AdBanner size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER} />
+          </View>
+
+          <View style={styles.resultsHeader}>
+             <Text style={styles.resultsCount}>{eventsList.length} Eventos encontrados</Text>
+             <Text style={styles.totalStats}>{totalActive} Activos en QueSale</Text>
+          </View>
+
+          <View style={styles.resultsSection}>
           {isLoading ? (
             <View style={styles.centerState}>
               <ActivityIndicator color={COLORS.primary} />
@@ -215,6 +228,27 @@ const styles = StyleSheet.create({
     color: COLORS.onSurfaceVariant,
   },
   categoryTextActive: { color: COLORS.onPrimary },
+  resultsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+  },
+  resultsCount: {
+    fontFamily: 'Sora_700',
+    fontSize: 10,
+    color: COLORS.onSurface,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  totalStats: {
+    fontFamily: 'Sora_600',
+    fontSize: 9,
+    color: COLORS.onSurfaceVariant,
+    opacity: 0.5,
+    textTransform: 'uppercase',
+  },
   eventsSection: { paddingHorizontal: 16, gap: 20, paddingTop: 16 },
   eventCard: {
     backgroundColor: COLORS.surfaceContainerLowest,
